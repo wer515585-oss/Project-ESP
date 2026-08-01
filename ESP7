@@ -1,0 +1,421 @@
+-- ==========================================
+-- ESP & UI SCRIPT FOR ROBLOX (LUA - FIXED ALPHA/SIZE)
+-- ==========================================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- ------------------------------------------
+-- CONFIGURATION & SETTINGS
+-- ------------------------------------------
+local Settings = {
+    ESP_Enabled = true,
+    ShowBox = true,
+    ShowTracers = true,
+    BoxColor = Color3.fromRGB(255, 50, 50),     -- สีเริ่มต้นกล่อง
+    TracerColor = Color3.fromRGB(0, 255, 150),  -- สีเริ่มต้นเส้น
+    GlobalThickness = 1,                        -- ความหนาเส้น (px)
+    GlobalTransparency = 1.0                    -- ความโปร่งใส/ความบาง (0.1 - 1.0)
+}
+
+-- รายการสีสำเร็จรูป
+local ColorPalette = {
+    Color3.fromRGB(255, 50, 50),   -- แดง
+    Color3.fromRGB(0, 255, 150),  -- เขียวมิ้นต์
+    Color3.fromRGB(0, 170, 255),  -- ฟ้า
+    Color3.fromRGB(255, 220, 0),   -- เหลือง
+    Color3.fromRGB(255, 0, 200),   -- ชมพู
+    Color3.fromRGB(255, 255, 255)  -- ขาว
+}
+
+-- ------------------------------------------
+-- UI CREATION
+-- ------------------------------------------
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "ESP_Custom_UI_V7"
+ScreenGui.ResetOnSpawn = false
+
+if gethui then
+    ScreenGui.Parent = gethui()
+elseif syn and syn.protect_gui then
+    syn.protect_gui(ScreenGui)
+    ScreenGui.Parent = game:GetService("CoreGui")
+else
+    ScreenGui.Parent = game:GetService("CoreGui")
+end
+
+-- Main Frame
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 300, 0, 470)
+MainFrame.Position = UDim2.new(0.05, 0, 0.15, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 8)
+UICorner.Parent = MainFrame
+
+-- Title
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+Title.Text = "  ESP CONTROLLER (SMOOTH)"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 14
+Title.Font = Enum.Font.GothamBold
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = MainFrame
+
+local TitleCorner = Instance.new("UICorner")
+TitleCorner.CornerRadius = UDim.new(0, 8)
+TitleCorner.Parent = Title
+
+-- Container
+local Container = Instance.new("Frame")
+Container.Size = UDim2.new(1, -20, 1, -55)
+Container.Position = UDim2.new(0, 10, 0, 45)
+Container.BackgroundTransparency = 1
+Container.Parent = MainFrame
+
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+UIListLayout.Padding = UDim.new(0, 8)
+UIListLayout.Parent = Container
+
+-- Helper 1: Toggle Button
+local function CreateToggle(name, defaultState, callback)
+    local Button = Instance.new("TextButton")
+    Button.Size = UDim2.new(1, 0, 0, 32)
+    Button.BackgroundColor3 = defaultState and Color3.fromRGB(45, 120, 80) or Color3.fromRGB(45, 45, 52)
+    Button.Text = name .. ": " .. (defaultState and "ON" or "OFF")
+    Button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Button.Font = Enum.Font.Gotham
+    Button.TextSize = 12
+    Button.Parent = Container
+
+    Instance.new("UICorner", Button).CornerRadius = UDim.new(0, 6)
+
+    local state = defaultState
+    Button.MouseButton1Click:Connect(function()
+        state = not state
+        Button.BackgroundColor3 = state and Color3.fromRGB(45, 120, 80) or Color3.fromRGB(45, 45, 52)
+        Button.Text = name .. ": " .. (state and "ON" or "OFF")
+        callback(state)
+    end)
+end
+
+-- Helper 2: Thickness Selector (ปรับขนาด px)
+local function CreateThicknessSelector()
+    local Frame = Instance.new("Frame")
+    Frame.Size = UDim2.new(1, 0, 0, 36)
+    Frame.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+    Frame.Parent = Container
+
+    Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 6)
+
+    local Label = Instance.new("TextLabel")
+    Label.Size = UDim2.new(0.55, 0, 1, 0)
+    Label.Position = UDim2.new(0, 10, 0, 0)
+    Label.BackgroundTransparency = 1
+    Label.Text = "ขนาดความหนา: " .. Settings.GlobalThickness .. " px"
+    Label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Label.Font = Enum.Font.Gotham
+    Label.TextSize = 12
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    Label.Parent = Frame
+
+    local MinusBtn = Instance.new("TextButton")
+    MinusBtn.Size = UDim2.new(0, 30, 0, 24)
+    MinusBtn.Position = UDim2.new(1, -70, 0.5, -12)
+    MinusBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
+    MinusBtn.Text = "-"
+    MinusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    MinusBtn.Font = Enum.Font.GothamBold
+    MinusBtn.Parent = Frame
+
+    local PlusBtn = Instance.new("TextButton")
+    PlusBtn.Size = UDim2.new(0, 30, 0, 24)
+    PlusBtn.Position = UDim2.new(1, -35, 0.5, -12)
+    PlusBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
+    PlusBtn.Text = "+"
+    PlusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    PlusBtn.Font = Enum.Font.GothamBold
+    PlusBtn.Parent = Frame
+
+    Instance.new("UICorner", MinusBtn).CornerRadius = UDim.new(0, 4)
+    Instance.new("UICorner", PlusBtn).CornerRadius = UDim.new(0, 4)
+
+    MinusBtn.MouseButton1Click:Connect(function()
+        if Settings.GlobalThickness > 1 then
+            Settings.GlobalThickness = Settings.GlobalThickness - 1
+            Label.Text = "ขนาดความหนา: " .. Settings.GlobalThickness .. " px"
+        end
+    end)
+
+    PlusBtn.MouseButton1Click:Connect(function()
+        Settings.GlobalThickness = Settings.GlobalThickness + 1
+        Label.Text = "ขนาดความหนา: " .. Settings.GlobalThickness .. " px"
+    end)
+end
+
+-- Helper 3: Transparency Selector (ปรับให้เส้นดูบาง/จางลงได้)
+local function CreateTransparencySelector()
+    local Frame = Instance.new("Frame")
+    Frame.Size = UDim2.new(1, 0, 0, 36)
+    Frame.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+    Frame.Parent = Container
+
+    Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 6)
+
+    local Label = Instance.new("TextLabel")
+    Label.Size = UDim2.new(0.55, 0, 1, 0)
+    Label.Position = UDim2.new(0, 10, 0, 0)
+    Label.BackgroundTransparency = 1
+    Label.Text = string.format("ความชัด/บาง: %.1f", Settings.GlobalTransparency)
+    Label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Label.Font = Enum.Font.Gotham
+    Label.TextSize = 12
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    Label.Parent = Frame
+
+    local MinusBtn = Instance.new("TextButton")
+    MinusBtn.Size = UDim2.new(0, 30, 0, 24)
+    MinusBtn.Position = UDim2.new(1, -70, 0.5, -12)
+    MinusBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
+    MinusBtn.Text = "-"
+    MinusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    MinusBtn.Font = Enum.Font.GothamBold
+    MinusBtn.Parent = Frame
+
+    local PlusBtn = Instance.new("TextButton")
+    PlusBtn.Size = UDim2.new(0, 30, 0, 24)
+    PlusBtn.Position = UDim2.new(1, -35, 0.5, -12)
+    PlusBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
+    PlusBtn.Text = "+"
+    PlusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    PlusBtn.Font = Enum.Font.GothamBold
+    PlusBtn.Parent = Frame
+
+    Instance.new("UICorner", MinusBtn).CornerRadius = UDim.new(0, 4)
+    Instance.new("UICorner", PlusBtn).CornerRadius = UDim.new(0, 4)
+
+    MinusBtn.MouseButton1Click:Connect(function()
+        if Settings.GlobalTransparency > 0.15 then
+            Settings.GlobalTransparency = math.max(0.1, Settings.GlobalTransparency - 0.1)
+            Label.Text = string.format("ความชัด/บาง: %.1f", Settings.GlobalTransparency)
+        end
+    end)
+
+    PlusBtn.MouseButton1Click:Connect(function()
+        if Settings.GlobalTransparency < 1.0 then
+            Settings.GlobalTransparency = math.min(1.0, Settings.GlobalTransparency + 0.1)
+            Label.Text = string.format("ความชัด/บาง: %.1f", Settings.GlobalTransparency)
+        end
+    end)
+end
+
+-- Helper 4: Color Palette Picker
+local function CreateColorPicker(title, callback)
+    local Frame = Instance.new("Frame")
+    Frame.Size = UDim2.new(1, 0, 0, 50)
+    Frame.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+    Frame.Parent = Container
+
+    Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 6)
+
+    local Label = Instance.new("TextLabel")
+    Label.Size = UDim2.new(1, -10, 0, 20)
+    Label.Position = UDim2.new(0, 10, 0, 3)
+    Label.BackgroundTransparency = 1
+    Label.Text = title
+    Label.TextColor3 = Color3.fromRGB(200, 200, 200)
+    Label.Font = Enum.Font.Gotham
+    Label.TextSize = 11
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    Label.Parent = Frame
+
+    local ColorsContainer = Instance.new("Frame")
+    ColorsContainer.Size = UDim2.new(1, -20, 0, 20)
+    ColorsContainer.Position = UDim2.new(0, 10, 0, 24)
+    ColorsContainer.BackgroundTransparency = 1
+    ColorsContainer.Parent = Frame
+
+    local Layout = Instance.new("UIListLayout")
+    Layout.FillDirection = Enum.FillDirection.Horizontal
+    Layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+    Layout.Padding = UDim.new(0, 8)
+    Layout.Parent = ColorsContainer
+
+    for _, color in ipairs(ColorPalette) do
+        local ColorBtn = Instance.new("TextButton")
+        ColorBtn.Size = UDim2.new(0, 20, 0, 20)
+        ColorBtn.BackgroundColor3 = color
+        ColorBtn.Text = ""
+        ColorBtn.Parent = ColorsContainer
+
+        Instance.new("UICorner", ColorBtn).CornerRadius = UDim.new(1, 0)
+
+        ColorBtn.MouseButton1Click:Connect(function()
+            callback(color)
+        end)
+    end
+end
+
+-- Render UI
+CreateToggle("เปิดใช้งาน ESP", Settings.ESP_Enabled, function(v) Settings.ESP_Enabled = v end)
+CreateToggle("แสดงกล่อง (Box)", Settings.ShowBox, function(v) Settings.ShowBox = v end)
+CreateToggle("แสดงเส้น (Tracer)", Settings.ShowTracers, function(v) Settings.ShowTracers = v end)
+
+CreateThicknessSelector()
+CreateTransparencySelector()
+
+CreateColorPicker("เปลี่ยนสีกล่อง (Box Color)", function(newColor)
+    Settings.BoxColor = newColor
+end)
+
+CreateColorPicker("เปลี่ยนสีเส้น (Tracer Color)", function(newColor)
+    Settings.TracerColor = newColor
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if not gameProcessed and input.KeyCode == Enum.KeyCode.Insert then
+        MainFrame.Visible = not MainFrame.Visible
+    end
+end)
+
+-- ------------------------------------------
+-- ESP DRAWING ENGINE
+-- ------------------------------------------
+local ESP_Cache = {}
+
+local function CreateESP(player)
+    local drawings = {
+        TopLine = Drawing.new("Line"),
+        BottomLine = Drawing.new("Line"),
+        LeftLine = Drawing.new("Line"),
+        RightLine = Drawing.new("Line"),
+        Tracer = Drawing.new("Line")
+    }
+
+    for _, obj in pairs(drawings) do
+        obj.Visible = false
+    end
+
+    ESP_Cache[player] = drawings
+end
+
+local function RemoveESP(player)
+    if ESP_Cache[player] then
+        for _, obj in pairs(ESP_Cache[player]) do
+            obj:Remove()
+        end
+        ESP_Cache[player] = nil
+    end
+end
+
+for _, player in pairs(Players:GetPlayers()) do
+    if player ~= LocalPlayer then
+        CreateESP(player)
+    end
+end
+
+Players.PlayerAdded:Connect(CreateESP)
+Players.PlayerRemoving:Connect(RemoveESP)
+
+-- Main Render Loop
+RunService.RenderStepped:Connect(function()
+    for player, drawings in pairs(ESP_Cache) do
+        local character = player.Character
+        local hrp = character and character:FindFirstChild("HumanoidRootPart")
+        local humanoid = character and character:FindFirstChild("Humanoid")
+
+        if Settings.ESP_Enabled and hrp and humanoid and humanoid.Health > 0 then
+            local head = character:FindFirstChild("Head")
+            local leftFoot = character:FindFirstChild("LeftFoot") or character:FindFirstChild("Left Leg")
+            local rightFoot = character:FindFirstChild("RightFoot") or character:FindFirstChild("Right Leg")
+
+            if head and (leftFoot or rightFoot) then
+                local headPos, headOnScreen = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 0.5, 0))
+                
+                local footPosPart = leftFoot or rightFoot
+                local footPos, footOnScreen = Camera:WorldToViewportPoint(footPosPart.Position - Vector3.new(0, 1, 0))
+
+                if headOnScreen or footOnScreen then
+                    local boxHeight = math.abs(headPos.Y - footPos.Y)
+                    local boxWidth = boxHeight * 0.65
+
+                    local topLeft = Vector2.new(headPos.X - boxWidth / 2, headPos.Y)
+                    local topRight = Vector2.new(headPos.X + boxWidth / 2, headPos.Y)
+                    local bottomLeft = Vector2.new(headPos.X - boxWidth / 2, footPos.Y)
+                    local bottomRight = Vector2.new(headPos.X + boxWidth / 2, footPos.Y)
+
+                    -- Render Box
+                    if Settings.ShowBox then
+                        local lines = {drawings.TopLine, drawings.BottomLine, drawings.LeftLine, drawings.RightLine}
+                        
+                        drawings.TopLine.From = topLeft
+                        drawings.TopLine.To = topRight
+
+                        drawings.BottomLine.From = bottomLeft
+                        drawings.BottomLine.To = bottomRight
+
+                        drawings.LeftLine.From = topLeft
+                        drawings.LeftLine.To = bottomLeft
+
+                        drawings.RightLine.From = topRight
+                        drawings.RightLine.To = bottomRight
+
+                        for _, line in ipairs(lines) do
+                            line.Color = Settings.BoxColor
+                            line.Thickness = Settings.GlobalThickness
+                            line.Transparency = Settings.GlobalTransparency
+                            line.Visible = true
+                        end
+                    else
+                        drawings.TopLine.Visible = false
+                        drawings.BottomLine.Visible = false
+                        drawings.LeftLine.Visible = false
+                        drawings.RightLine.Visible = false
+                    end
+
+                    -- Render Tracer
+                    if Settings.ShowTracers then
+                        drawings.Tracer.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+                        drawings.Tracer.To = Vector2.new(footPos.X, footPos.Y)
+                        drawings.Tracer.Color = Settings.TracerColor
+                        drawings.Tracer.Thickness = Settings.GlobalThickness
+                        drawings.Tracer.Transparency = Settings.GlobalTransparency
+                        drawings.Tracer.Visible = true
+                    else
+                        drawings.Tracer.Visible = false
+                    end
+                else
+                    drawings.TopLine.Visible = false
+                    drawings.BottomLine.Visible = false
+                    drawings.LeftLine.Visible = false
+                    drawings.RightLine.Visible = false
+                    drawings.Tracer.Visible = false
+                end
+            else
+                drawings.TopLine.Visible = false
+                drawings.BottomLine.Visible = false
+                drawings.LeftLine.Visible = false
+                drawings.RightLine.Visible = false
+                drawings.Tracer.Visible = false
+            end
+        else
+            drawings.TopLine.Visible = false
+            drawings.BottomLine.Visible = false
+            drawings.LeftLine.Visible = false
+            drawings.RightLine.Visible = false
+            drawings.Tracer.Visible = false
+        end
+    end
+end)
